@@ -116,6 +116,9 @@ function normalizeTransaction(raw: RawTransaction, index: number): Transaction {
   const rawDateStr = String(getField(raw, ['tanggal', 'Tanggal', 'date']) || '').trim();
   const kategoriVal = getField(raw, ['kategori', 'Kategori', 'category']);
   const keteranganVal = getField(raw, ['keterangan', 'Keterangan', 'deskripsi', 'description']);
+  const notaVal = String(
+    getField(raw, ['nota', 'Nota', 'foto nota', 'Foto Nota', 'bukti', 'Bukti', 'receipt']) || '',
+  ).trim();
 
   return {
     id: String(idVal || index + 1),
@@ -127,6 +130,7 @@ function normalizeTransaction(raw: RawTransaction, index: number): Transaction {
     pemasukan: jenis === 'Pemasukan' ? nominal : 0,
     pengeluaran: jenis === 'Pengeluaran' ? nominal : 0,
     nominal,
+    nota: notaVal,
   };
 }
 

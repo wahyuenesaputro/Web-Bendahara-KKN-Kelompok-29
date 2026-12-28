@@ -31,6 +31,7 @@ export interface Transaction {
   pemasukan: number;
   pengeluaran: number;
   nominal: number;
+  nota: string;
 }
 
 export interface TransactionPayload {
@@ -40,6 +41,9 @@ export interface TransactionPayload {
   keterangan: string;
   metode: PaymentMethod;
   nominal: number;
+  nota?: string;
+  notaBase64?: string;
+  notaName?: string;
 }
 
 export interface UpdateTransactionPayload extends TransactionPayload {

@@ -3,6 +3,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Banknote,
+  ImageIcon,
   Landmark,
   RefreshCw,
   Wallet,
@@ -16,6 +17,7 @@ interface DashboardProps {
   isLoading: boolean;
   onRefresh: () => void;
   onViewAll: () => void;
+  onViewNota: (transaction: Transaction) => void;
 }
 
 export function Dashboard({
@@ -24,6 +26,7 @@ export function Dashboard({
   isLoading,
   onRefresh,
   onViewAll,
+  onViewNota,
 }: DashboardProps) {
   return (
     <div className="space-y-8">
@@ -264,13 +267,26 @@ export function Dashboard({
                       <p className="truncate text-sm font-medium text-slate-900">
                         {tx.keterangan || tx.kategori}
                       </p>
-                      <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
                         <span>{formatDateId(tx.tanggal)}</span>
                         <span aria-hidden="true">·</span>
                         <span>{tx.kategori}</span>
                         <span aria-hidden="true">·</span>
                         <span>{tx.metode}</span>
-                      </p>
+                        {tx.nota && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <button
+                              type="button"
+                              onClick={() => onViewNota(tx)}
+                              className="inline-flex items-center gap-1 font-medium text-teal-700 transition-colors hover:text-teal-800 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                            >
+                              <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Lihat Nota</span>
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
 

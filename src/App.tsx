@@ -3,6 +3,7 @@ import { AlertCircle } from 'lucide-react';
 import { Dashboard } from './components/Dashboard';
 import { DeleteModal } from './components/DeleteModal';
 import { Navbar } from './components/Navbar';
+import { NotaModal } from './components/NotaModal';
 import { PinModal } from './components/PinModal';
 import { ToastContainer, type ToastItem } from './components/Toast';
 import { Transactions } from './components/Transactions';
@@ -61,6 +62,7 @@ export default function App() {
   const [isSaving, setIsSaving] = useState<boolean>(false);
   const [transactionToDelete, setTransactionToDelete] = useState<Transaction | null>(null);
   const [isDeleting, setIsDeleting] = useState<boolean>(false);
+  const [previewNota, setPreviewNota] = useState<Transaction | null>(null);
 
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastIdRef = useRef<number>(1);
@@ -236,6 +238,7 @@ export default function App() {
             isLoading={isLoading}
             onRefresh={() => void fetchTransactions()}
             onViewAll={() => setActiveTab('transaksi')}
+            onViewNota={setPreviewNota}
           />
         ) : (
           <Transactions
@@ -246,6 +249,7 @@ export default function App() {
             onRefresh={() => void fetchTransactions()}
             onSaveTransaction={handleSaveTransaction}
             onRequestDelete={setTransactionToDelete}
+            onViewNota={setPreviewNota}
           />
         )}
       </main>
@@ -281,6 +285,11 @@ export default function App() {
           }
         }}
         onConfirm={handleConfirmDelete}
+      />
+
+      <NotaModal
+        transaction={previewNota}
+        onClose={() => setPreviewNota(null)}
       />
 
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />

@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  ImageIcon,
   Pencil,
   RefreshCw,
   Search,
@@ -14,6 +15,7 @@ import type {
   TransactionPayload,
 } from '../types/transaction';
 import { formatDateId, formatRupiah } from '../utils/format';
+import { NotaThumbnail } from './NotaThumbnail';
 import { TransactionForm } from './TransactionForm';
 
 interface TransactionsProps {
@@ -24,6 +26,7 @@ interface TransactionsProps {
   onRefresh: () => void;
   onSaveTransaction: (payload: TransactionPayload, editId?: string) => Promise<boolean>;
   onRequestDelete: (transaction: Transaction) => void;
+  onViewNota: (transaction: Transaction) => void;
 }
 
 const FILTER_OPTIONS: readonly FilterType[] = ['Semua', 'Pemasukan', 'Pengeluaran'];
@@ -36,6 +39,7 @@ export function Transactions({
   onRefresh,
   onSaveTransaction,
   onRequestDelete,
+  onViewNota,
 }: TransactionsProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState<FilterType>('Semua');
@@ -232,6 +236,7 @@ export function Transactions({
                   <tr className="border-b border-slate-200 bg-white text-xs font-medium text-slate-500">
                     <th className="py-3 pr-4 pl-6 whitespace-nowrap">Tanggal</th>
                     <th className="px-4 py-3">Keterangan</th>
+                    <th className="px-4 py-3 text-center whitespace-nowrap">Nota</th>
                     <th className="px-4 py-3 whitespace-nowrap">Kategori</th>
                     <th className="px-4 py-3 whitespace-nowrap">Metode</th>
                     <th className="px-4 py-3 whitespace-nowrap">Jenis</th>
@@ -262,6 +267,20 @@ export function Transactions({
                           <span className="line-clamp-2">
                             {tx.keterangan || '-'}
                           </span>
+                        </td>
+                        <td className="px-4 py-2.5 text-center whitespace-nowrap">
+                          {tx.nota ? (
+                            <div className="flex justify-center">
+                              <NotaThumbnail
+                                url={tx.nota}
+                                alt={tx.keterangan || tx.kategori}
+                                onClick={() => onViewNota(tx)}
+                                sizeClass="h-10 w-10"
+                              />
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
                         </td>
                         <td className="px-4 py-3.5 text-slate-600 whitespace-nowrap">
                           {tx.kategori}
@@ -354,19 +373,32 @@ export function Transactions({
                       </p>
                     </div>
 
-                    <div className="mt-3 flex items-center justify-between gap-2">
-                      <span
-                        className={`inline-flex items-center gap-1 text-xs font-medium ${
-                          isIncome ? 'text-emerald-700' : 'text-red-700'
-                        }`}
-                      >
-                        {isIncome ? (
-                          <ArrowDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`inline-flex items-center gap-1 text-xs font-medium ${
+                            isIncome ? 'text-emerald-700' : 'text-red-700'
+                          }`}
+                        >
+                          {isIncome ? (
+                            <ArrowDownLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : (
+                            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          {tx.jenis}
+                        </span>
+
+                        {tx.nota && (
+                          <button
+                            type="button"
+                            onClick={() => onViewNota(tx)}
+                            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-teal-200 bg-teal-50/70 px-2.5 text-xs font-medium text-teal-800 transition-colors hover:bg-teal-100"
+                          >
+                            <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Lihat Nota</span>
+                          </button>
                         )}
-                        {tx.jenis}
-                      </span>
+                      </div>
 
                       {isBendahara && (
                         <div className="flex items-center gap-2">
