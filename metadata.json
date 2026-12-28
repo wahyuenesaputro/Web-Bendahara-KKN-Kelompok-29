@@ -1,0 +1,6 @@
+{
+  "name": "Kas Bendahara KKN Kelompok 29",
+  "description": "Aplikasi pencatatan dan pelaporan keuangan kas KKN Kelompok 29 terintegrasi Google Sheets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
