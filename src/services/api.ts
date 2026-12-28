@@ -9,29 +9,42 @@ import { normalizeDateForInput } from '../utils/format';
 
 const DEFAULT_API_URL = 'URL_APPS_SCRIPT_KAMU';
 
-export const API_URL: string = (import.meta.env.VITE_API_URL as string | undefined)?.trim() || DEFAULT_API_URL;
+function sanitizeApiUrl(raw?: string): string {
+  if (!raw) return DEFAULT_API_URL;
+  const cleaned = raw.trim().replace(/^["']|["']$/g, '').trim();
+  return cleaned || DEFAULT_API_URL;
+}
+
+export const API_URL: string = sanitizeApiUrl(import.meta.env.VITE_API_URL as string | undefined);
 
 export function isApiConfigured(): boolean {
   return Boolean(API_URL && API_URL !== DEFAULT_API_URL && /^https?:\/\//i.test(API_URL));
 }
 
-interface RawTransaction {
-  id?: string | number;
-  tanggal?: string;
-  jenis?: string;
-  kategori?: string;
-  keterangan?: string;
-  metode?: string;
-  pemasukan?: number | string;
-  pengeluaran?: number | string;
-  nominal?: number | string;
-}
+type RawTransaction = Record<string, unknown>;
 
 interface ApiResponse<T = unknown> {
-  success: boolean;
+  success?: boolean;
   data?: T;
   message?: string;
   error?: string;
+}
+
+function getField(row: RawTransaction, keys: string[]): unknown {
+  for (const key of keys) {
+    if (row[key] !== undefined && row[key] !== null && row[key] !== '') {
+      return row[key];
+    }
+  }
+  const lowerEntries = Object.entries(row).map(([k, v]) => [k.trim().toLowerCase(), v] as const);
+  for (const key of keys) {
+    const target = key.trim().toLowerCase();
+    const match = lowerEntries.find(([k]) => k === target);
+    if (match && match[1] !== undefined && match[1] !== null && match[1] !== '') {
+      return match[1];
+    }
+  }
+  return '';
 }
 
 function toNumber(value: unknown): number {
@@ -54,17 +67,21 @@ function toNumber(value: unknown): number {
 }
 
 function normalizeTransaction(raw: RawTransaction, index: number): Transaction {
-  const pemasukan = toNumber(raw.pemasukan);
-  const pengeluaran = toNumber(raw.pengeluaran);
-  const nominalRaw = toNumber(raw.nominal);
+  const pemasukan = toNumber(getField(raw, ['pemasukan', 'Pemasukan', 'masuk', 'income']));
+  const pengeluaran = toNumber(getField(raw, ['pengeluaran', 'Pengeluaran', 'keluar', 'expense']));
+  const nominalRaw = toNumber(getField(raw, ['nominal', 'Nominal', 'jumlah', 'amount']));
 
-  const jenisLower = String(raw.jenis || '').trim().toLowerCase();
+  const jenisStr = String(getField(raw, ['jenis', 'Jenis', 'tipe', 'type']) || '').trim();
+  const jenisLower = jenisStr.toLowerCase();
   let jenis: TransactionType = 'Pemasukan';
   if (jenisLower.includes('keluar') || jenisLower === 'expense' || (pengeluaran > 0 && pemasukan === 0)) {
     jenis = 'Pengeluaran';
   }
 
-  const metodeLower = String(raw.metode || '').trim().toLowerCase();
+  const metodeStr = String(
+    getField(raw, ['metode', 'Metode Pembayaran', 'Metode', 'payment_method']) || '',
+  ).trim();
+  const metodeLower = metodeStr.toLowerCase();
   const metode: PaymentMethod =
     metodeLower.includes('cash') || metodeLower.includes('tunai') ? 'Cash' : 'Transfer';
 
@@ -75,12 +92,17 @@ function normalizeTransaction(raw: RawTransaction, index: number): Transaction {
         ? pemasukan
         : pengeluaran;
 
+  const idVal = getField(raw, ['id', 'ID']);
+  const tanggalVal = getField(raw, ['tanggal', 'Tanggal', 'date']);
+  const kategoriVal = getField(raw, ['kategori', 'Kategori', 'category']);
+  const keteranganVal = getField(raw, ['keterangan', 'Keterangan', 'deskripsi', 'description']);
+
   return {
-    id: String(raw.id ?? index + 1),
-    tanggal: normalizeDateForInput(String(raw.tanggal || '')),
+    id: String(idVal || index + 1),
+    tanggal: normalizeDateForInput(String(tanggalVal || '')),
     jenis,
-    kategori: String(raw.kategori || 'Lainnya').trim() || 'Lainnya',
-    keterangan: String(raw.keterangan || '').trim(),
+    kategori: String(kategoriVal || 'Lainnya').trim() || 'Lainnya',
+    keterangan: String(keteranganVal || '').trim(),
     metode,
     pemasukan: jenis === 'Pemasukan' ? nominal : 0,
     pengeluaran: jenis === 'Pengeluaran' ? nominal : 0,
@@ -91,8 +113,27 @@ function normalizeTransaction(raw: RawTransaction, index: number): Transaction {
 function assertConfigured(): void {
   if (!isApiConfigured()) {
     throw new Error(
-      'URL Google Apps Script belum diatur. Silakan isi variabel environment VITE_API_URL dengan URL Web App Anda.',
+      'URL Google Apps Script belum diatur di environment variable VITE_API_URL. Jika sudah diisi di Vercel, lakukan Redeploy.',
     );
+  }
+  if (/\/dev(\?|$)/i.test(API_URL)) {
+    throw new Error(
+      'URL Apps Script menggunakan akhiran /dev. Ganti dengan URL deployment produksi yang berakhiran /exec.',
+    );
+  }
+}
+
+function parseJsonResponse<T>(text: string): ApiResponse<T> {
+  const trimmed = text.trim();
+  if (trimmed.startsWith('<')) {
+    throw new Error(
+      'Apps Script mengembalikan halaman HTML, bukan JSON. Pastikan Deploy Web App menggunakan "Execute as: Me" dan "Who has access: Anyone".',
+    );
+  }
+  try {
+    return JSON.parse(trimmed) as ApiResponse<T>;
+  } catch {
+    throw new Error('Respons server tidak valid. Pastikan URL Apps Script benar dan mengembalikan JSON.');
   }
 }
 
@@ -101,6 +142,7 @@ async function postJson<T = unknown>(body: Record<string, unknown>): Promise<Api
 
   const response = await fetch(API_URL, {
     method: 'POST',
+    redirect: 'follow',
     headers: {
       'Content-Type': 'text/plain;charset=utf-8',
     },
@@ -112,18 +154,19 @@ async function postJson<T = unknown>(body: Record<string, unknown>): Promise<Api
   }
 
   const text = await response.text();
-  try {
-    return JSON.parse(text) as ApiResponse<T>;
-  } catch {
-    throw new Error('Respons server tidak valid. Pastikan Web App Apps Script mengembalikan JSON.');
-  }
+  return parseJsonResponse<T>(text);
 }
 
 export async function getTransactions(): Promise<Transaction[]> {
   assertConfigured();
 
-  const response = await fetch(API_URL, {
+  const separator = API_URL.includes('?') ? '&' : '?';
+  const requestUrl = `${API_URL}${separator}_ts=${Date.now()}`;
+
+  const response = await fetch(requestUrl, {
     method: 'GET',
+    redirect: 'follow',
+    cache: 'no-store',
   });
 
   if (!response.ok) {
@@ -131,28 +174,30 @@ export async function getTransactions(): Promise<Transaction[]> {
   }
 
   const text = await response.text();
-  let json: ApiResponse<RawTransaction[]>;
-  try {
-    json = JSON.parse(text) as ApiResponse<RawTransaction[]>;
-  } catch {
-    throw new Error('Format data dari server tidak valid. Pastikan URL Apps Script benar.');
+  const parsed = parseJsonResponse<RawTransaction[]>(text);
+
+  let rows: RawTransaction[] = [];
+  if (Array.isArray(parsed)) {
+    rows = parsed as RawTransaction[];
+  } else {
+    if (parsed.success === false) {
+      throw new Error(parsed.message || parsed.error || 'Gagal mengambil data dari Google Sheets.');
+    }
+    rows = Array.isArray(parsed.data) ? parsed.data : [];
   }
 
-  if (!json.success) {
-    throw new Error(json.message || json.error || 'Gagal mengambil data dari Google Sheets.');
-  }
-
-  const rows = Array.isArray(json.data) ? json.data : [];
   return rows
     .filter((row) => {
       if (!row || typeof row !== 'object') return false;
-      const hasId = Boolean(String(row.id ?? '').trim());
-      const hasDate = Boolean(String(row.tanggal ?? '').trim());
-      const hasDesc = Boolean(String(row.keterangan ?? '').trim());
+      const hasId = Boolean(String(getField(row, ['id', 'ID'])).trim());
+      const hasDate = Boolean(String(getField(row, ['tanggal', 'Tanggal', 'date'])).trim());
+      const hasDesc = Boolean(
+        String(getField(row, ['keterangan', 'Keterangan', 'deskripsi', 'description'])).trim(),
+      );
       const hasAmount =
-        toNumber(row.nominal) > 0 ||
-        toNumber(row.pemasukan) > 0 ||
-        toNumber(row.pengeluaran) > 0;
+        toNumber(getField(row, ['nominal', 'Nominal', 'jumlah', 'amount'])) > 0 ||
+        toNumber(getField(row, ['pemasukan', 'Pemasukan', 'masuk', 'income'])) > 0 ||
+        toNumber(getField(row, ['pengeluaran', 'Pengeluaran', 'keluar', 'expense'])) > 0;
       return hasId || hasDate || hasDesc || hasAmount;
     })
     .map((row, index) => normalizeTransaction(row, index));
