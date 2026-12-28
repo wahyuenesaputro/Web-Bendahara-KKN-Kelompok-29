@@ -22,9 +22,17 @@ export function Navbar({
         <button
           type="button"
           onClick={() => onTabChange('dashboard')}
-          className="text-left text-base font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700 sm:text-lg"
+          className="inline-flex min-w-0 items-center gap-2 text-left text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal-700 sm:gap-2.5 sm:text-lg"
         >
-          Kas Bendahara KKN 29
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white sm:h-9 sm:w-9">
+            <img
+              src="/assets/aistudio/KKN_Desa_Bedagung_2026_logo__3__ec83cd19.jpg"
+              alt="Logo KKN Desa Bedagung Kelompok 29"
+              className="h-full w-full scale-[1.42] object-cover"
+              referrerPolicy="no-referrer"
+            />
+          </span>
+          <span>Kas Bendahara KKN 29</span>
         </button>
 
         <nav
