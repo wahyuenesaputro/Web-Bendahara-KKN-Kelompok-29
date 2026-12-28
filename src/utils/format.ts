@@ -117,10 +117,16 @@ export function calculateSummary(transactions: Transaction[]): BalanceSummary {
 
 export function sortTransactionsNewestFirst(transactions: Transaction[]): Transaction[] {
   return [...transactions].sort((a, b) => {
-    const dateCompare = normalizeDateForInput(b.tanggal).localeCompare(
-      normalizeDateForInput(a.tanggal),
-    );
-    if (dateCompare !== 0) return dateCompare;
+    const aDate = a.tanggal ? normalizeDateForInput(a.tanggal) : '';
+    const bDate = b.tanggal ? normalizeDateForInput(b.tanggal) : '';
+    if (aDate && bDate) {
+      const dateCompare = bDate.localeCompare(aDate);
+      if (dateCompare !== 0) return dateCompare;
+    } else if (aDate && !bDate) {
+      return -1;
+    } else if (!aDate && bDate) {
+      return 1;
+    }
     return String(b.id).localeCompare(String(a.id), undefined, { numeric: true });
   });
 }

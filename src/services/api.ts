@@ -54,12 +54,14 @@ function toNumber(value: unknown): number {
   if (typeof value === 'string') {
     const trimmed = value.trim();
     if (!trimmed) return 0;
-    // Handle plain numeric strings with decimal point like "12300000.00"
+    // Handle plain numeric strings with dot decimal like "12300000.00"
     if (/^-?\d+\.\d{1,2}$/.test(trimmed)) {
       const parsedFloat = Number.parseFloat(trimmed);
       return Number.isFinite(parsedFloat) ? Math.abs(Math.round(parsedFloat)) : 0;
     }
-    const cleaned = trimmed.replace(/[^0-9-]/g, '');
+    // Strip Indonesian decimal cents like ",00" before removing thousand separators
+    const withoutCents = trimmed.replace(/,\d{1,2}$/, '');
+    const cleaned = withoutCents.replace(/[^0-9-]/g, '');
     const parsed = Number.parseInt(cleaned, 10);
     return Number.isFinite(parsed) ? Math.abs(parsed) : 0;
   }
@@ -67,14 +69,32 @@ function toNumber(value: unknown): number {
 }
 
 function normalizeTransaction(raw: RawTransaction, index: number): Transaction {
-  const pemasukan = toNumber(getField(raw, ['pemasukan', 'Pemasukan', 'masuk', 'income']));
-  const pengeluaran = toNumber(getField(raw, ['pengeluaran', 'Pengeluaran', 'keluar', 'expense']));
-  const nominalRaw = toNumber(getField(raw, ['nominal', 'Nominal', 'jumlah', 'amount']));
+  const pemasukan = toNumber(
+    getField(raw, ['pemasukan', 'Pemasukan', 'masuk', 'uang masuk', 'debit', 'debet', 'income']),
+  );
+  const pengeluaran = toNumber(
+    getField(raw, [
+      'pengeluaran',
+      'Pengeluaran',
+      'keluar',
+      'uang keluar',
+      'kredit',
+      'credit',
+      'expense',
+    ]),
+  );
+  const nominalRaw = toNumber(
+    getField(raw, ['nominal', 'Nominal', 'jumlah', 'total', 'harga', 'biaya', 'amount']),
+  );
 
   const jenisStr = String(getField(raw, ['jenis', 'Jenis', 'tipe', 'type']) || '').trim();
   const jenisLower = jenisStr.toLowerCase();
   let jenis: TransactionType = 'Pemasukan';
-  if (jenisLower.includes('keluar') || jenisLower === 'expense' || (pengeluaran > 0 && pemasukan === 0)) {
+  if (
+    jenisLower.includes('keluar') ||
+    jenisLower === 'expense' ||
+    (pengeluaran > 0 && pemasukan === 0)
+  ) {
     jenis = 'Pengeluaran';
   }
 
@@ -93,13 +113,13 @@ function normalizeTransaction(raw: RawTransaction, index: number): Transaction {
         : pengeluaran;
 
   const idVal = getField(raw, ['id', 'ID']);
-  const tanggalVal = getField(raw, ['tanggal', 'Tanggal', 'date']);
+  const rawDateStr = String(getField(raw, ['tanggal', 'Tanggal', 'date']) || '').trim();
   const kategoriVal = getField(raw, ['kategori', 'Kategori', 'category']);
   const keteranganVal = getField(raw, ['keterangan', 'Keterangan', 'deskripsi', 'description']);
 
   return {
     id: String(idVal || index + 1),
-    tanggal: normalizeDateForInput(String(tanggalVal || '')),
+    tanggal: rawDateStr ? normalizeDateForInput(rawDateStr) : '',
     jenis,
     kategori: String(kategoriVal || 'Lainnya').trim() || 'Lainnya',
     keterangan: String(keteranganVal || '').trim(),
@@ -195,9 +215,11 @@ export async function getTransactions(): Promise<Transaction[]> {
         String(getField(row, ['keterangan', 'Keterangan', 'deskripsi', 'description'])).trim(),
       );
       const hasAmount =
-        toNumber(getField(row, ['nominal', 'Nominal', 'jumlah', 'amount'])) > 0 ||
-        toNumber(getField(row, ['pemasukan', 'Pemasukan', 'masuk', 'income'])) > 0 ||
-        toNumber(getField(row, ['pengeluaran', 'Pengeluaran', 'keluar', 'expense'])) > 0;
+        toNumber(getField(row, ['nominal', 'Nominal', 'jumlah', 'total', 'harga', 'biaya', 'amount'])) > 0 ||
+        toNumber(getField(row, ['pemasukan', 'Pemasukan', 'masuk', 'uang masuk', 'debit', 'debet', 'income'])) > 0 ||
+        toNumber(
+          getField(row, ['pengeluaran', 'Pengeluaran', 'keluar', 'uang keluar', 'kredit', 'credit', 'expense']),
+        ) > 0;
       return hasId || hasDate || hasDesc || hasAmount;
     })
     .map((row, index) => normalizeTransaction(row, index));
